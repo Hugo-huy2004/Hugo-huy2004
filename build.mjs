@@ -1,255 +1,174 @@
-// node build.mjs — writes the animated SVGs in assets/ for the GitHub profile README.
-// Same stage as hugowishpax.studio's hero: giant HUGO letters on a plinth, footlights, Hugo seated on the edge,
-// "Wishpax" in Sugar Script. Fonts are embedded (GitHub shows SVGs as images, which can't load web fonts):
-// Google Fonts subsets each family to exactly the characters used, so this needs network; Sugar Script is local.
-import { readFileSync, writeFileSync } from "node:fs";
+// node build.mjs: writes the SVGs in assets/ for the profile README, one house cut open like a doll's house.
+// Each project is a room (its own image, so it can be its own link); the pieces join because every image
+// shares the same slab and wall sizes. Only the sky (hero) has a day and a night version.
+// GitHub shows SVGs as images, which can't load web fonts, so Google Fonts subsets are embedded: needs network.
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 
 const here = (p) => new URL(p, import.meta.url);
 const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36";
-const C = { night: "#050817", deep: "#0a0f2a", ink: "#f4f1ea", soft: "#9aa3b8", sun: "#ffbf08", cyan: "#29cdff", cobalt: "#283db7" };
-const FAMILIES = {
-  display: ["Bricolage Grotesque", "opsz,wght@96,800"],
-  title: ["Bricolage Grotesque", "opsz,wght@48,700"],
-  serif: ["Fraunces", "ital,opsz,wght@1,72,400"],
-  body: ["Be Vietnam Pro", "wght@500"],
-  strong: ["Be Vietnam Pro", "wght@700"],
-};
+const INK = "#141a45", COBALT = "#283db7", SLAB = "#3a50cf", SUN = "#ffbf08", CYAN = "#29cdff", CREAM = "#fff6e0", CORAL = "#ff6f52";
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
-const b64 = (path) => readFileSync(here(path)).toString("base64");
 
-async function googleFont([family, axes], text) {
+async function font(name, family, text) {
   const chars = [...new Set(text)].join("");
-  const url = `https://fonts.googleapis.com/css2?family=${family.replace(/ /g, "+")}:${axes}&text=${encodeURIComponent(chars)}`;
-  const css = await (await fetch(url, { headers: { "user-agent": UA } })).text();
+  const css = await (await fetch(`https://fonts.googleapis.com/css2?family=${family}&text=${encodeURIComponent(chars)}`, { headers: { "user-agent": UA } })).text();
   const src = css.match(/url\((https:[^)]+)\)/)?.[1];
-  if (!src) throw new Error(`No font for ${family} ${axes}: ${css.slice(0, 200)}`);
-  return Buffer.from(await (await fetch(src)).arrayBuffer()).toString("base64");
+  if (!src) throw new Error(`No font for ${family}: ${css.slice(0, 200)}`);
+  return `@font-face{font-family:${name};src:url(data:font/woff2;base64,${Buffer.from(await (await fetch(src)).arrayBuffer()).toString("base64")}) format("woff2")}`;
 }
 
-// texts: { display: "HUGO", body: "…" } → @font-face rules named after the key.
-async function faces(texts) {
-  const rules = await Promise.all(Object.entries(texts).map(async ([key, text]) =>
-    `@font-face{font-family:f-${key};src:url(data:font/woff2;base64,${key === "script" ? b64("src/sugar-script.woff2") : await googleFont(FAMILIES[key], text)}) format("woff2")}`));
-  return rules.join("");
-}
-
-// One load sequence per image, then only slow loops; reduced motion shows the final frame.
-const BASE = `@media (prefers-reduced-motion:reduce){*{animation:none!important}}`;
-
-// ponytail: line wrapping by character count, not glyph metrics — fine for short taglines, re-check if copy grows.
-function wrap(text, max) {
-  const lines = [""];
-  for (const word of text.split(" ")) {
-    const line = lines.at(-1);
-    if (line && (line + " " + word).length > max) lines.push(word);
-    else lines[lines.length - 1] = line ? `${line} ${word}` : word;
-  }
-  return lines;
-}
-
-/* ── Hero ─────────────────────────────────────────────────────────────────────────────────────────────── */
-async function hero() {
-  const W = 1280, H = 640, TOP = 500; // TOP: plinth top face, where the letters stand
-  const kicker = "LÊ GIA HUY · HUGO WISHPAX";
-  const line1 = "Full-stack", em = "software engineer", rest = ", web & mobile.";
-  const css = await faces({ display: "HUGO", title: line1 + rest, serif: em, strong: kicker, script: "" });
-  const beams = [0.1, 0.3, 0.5, 0.7, 0.9].map((f, i) => {
-    const x = W * f;
-    return `<g class="beam" style="--d:${1.3 + i * 0.12}s"><path d="M${x} ${TOP + 2} L${x - 96} ${TOP - 340} L${x + 96} ${TOP - 340} Z" fill="url(#beam)"/>` +
-      `<ellipse cx="${x}" cy="${TOP + 4}" rx="30" ry="7" fill="#fff" filter="url(#glow)"/></g>`;
-  }).join("");
-  // Extrusion: darker copies stepped towards the centre, so we see the letters' inner sides from chest height.
-  const depth = ["#16216a", "#1a2778", "#1e2c84", "#223190", "#26379a", "#2b3ca4", "#3043ad"];
-  const side = (dir) => depth.map((c, i) => `<use href="#word" x="${dir * (i + 1) * 2.2}" fill="${c}"/>`).reverse().join("");
-  const px = 742, ph = 380, pw = Math.round(ph * 485 / 760); // Hugo: 58% across, feet on the floor, seat on the plinth edge
-  const py = 612 - ph;
-
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-labelledby="t">
-<title id="t">Lê Gia Huy (Hugo Wishpax): full-stack software engineer, web &amp; mobile</title>
-<style>${css}${BASE}
-.word{font:800 400px f-display;letter-spacing:-26px}
-.rise{animation:rise 1.1s cubic-bezier(.2,.8,.2,1) .2s both}
-.beam{mix-blend-mode:screen;animation:on .7s ease-out var(--d) both,breathe 5s ease-in-out calc(var(--d) + .7s) infinite alternate}
-.actor{animation:sit .9s cubic-bezier(.3,1.5,.5,1) 1s both}
-.credit{animation:fade .8s ease-out both}
-.wipe{transform-box:fill-box;transform-origin:left;animation:wipe 1.5s cubic-bezier(.6,0,.3,1) 1.7s both}
-@keyframes rise{from{transform:translateY(330px)}}
-@keyframes on{from{opacity:0}}
-@keyframes breathe{to{opacity:.72}}
-@keyframes sit{from{transform:translateY(-70px);opacity:0}}
-@keyframes fade{from{opacity:0;transform:translateY(12px)}}
-@keyframes wipe{from{transform:scaleX(0)}}
-</style>
-<defs>
-  <clipPath id="frame"><rect width="${W}" height="${H}" rx="40"/></clipPath>
-  <clipPath id="above"><rect width="${W}" height="${TOP + 1}"/></clipPath>
-  <clipPath id="left"><rect width="${W / 2}" height="${H}"/></clipPath>
-  <clipPath id="right"><rect x="${W / 2}" width="${W / 2}" height="${H}"/></clipPath>
-  <radialGradient id="sky" cx=".6" cy=".1" r=".55"><stop offset="0" stop-color="#8db6f2" stop-opacity=".24"/><stop offset="1" stop-color="#8db6f2" stop-opacity="0"/></radialGradient>
-  <radialGradient id="haze" cx=".58" cy=".4" r=".6"><stop offset="0" stop-color="${C.cobalt}" stop-opacity=".5"/><stop offset="1" stop-color="${C.cobalt}" stop-opacity="0"/></radialGradient>
-  <radialGradient id="wash" cx=".58" cy="1" r=".6"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".55" stop-color="#dce6ff" stop-opacity=".09"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
-  <linearGradient id="face" gradientUnits="userSpaceOnUse" x1="0" y1="${TOP}" x2="0" y2="${TOP - 290}">
-    <stop offset="0" stop-color="${C.ink}"/><stop offset=".18" stop-color="#c9d4f5"/><stop offset=".45" stop-color="#4b5fc9"/><stop offset=".72" stop-color="#1a2672"/><stop offset="1" stop-color="#0b1240"/>
-  </linearGradient>
-  <linearGradient id="plinth" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="#3b4fb8"/><stop offset=".12" stop-color="#6b7fe0"/><stop offset=".14" stop-color="#dfe6ff"/><stop offset=".17" stop-color="#2a3ba0"/><stop offset=".55" stop-color="#18246f"/><stop offset="1" stop-color="#0b1240"/>
-  </linearGradient>
-  <linearGradient id="beam" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
-  <linearGradient id="fadeUp" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fff"/><stop offset=".25" stop-color="#fff" stop-opacity=".6"/><stop offset=".52" stop-color="#fff" stop-opacity="0"/></linearGradient>
-  <mask id="uplitMask"><rect x="${px - pw / 2}" y="${py}" width="${pw}" height="${ph}" fill="url(#fadeUp)"/></mask>
-  <filter id="glow" x="-100%" y="-300%" width="300%" height="700%"><feGaussianBlur stdDeviation="5"/></filter>
-  <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0.02  0 0 0 1 0"/><feGaussianBlur stdDeviation="10"/></filter>
-  <filter id="lit"><feComponentTransfer><feFuncR type="linear" slope="1.5"/><feFuncG type="linear" slope="1.5"/><feFuncB type="linear" slope="1.5"/></feComponentTransfer></filter>
-  <filter id="soft" x="-50%" y="-200%" width="200%" height="500%"><feGaussianBlur stdDeviation="8"/></filter>
-  <text id="word" class="word" x="${W / 2}" y="${TOP + 4}" text-anchor="middle">HUGO</text>
-  <image id="hugo" href="data:image/webp;base64,${b64("src/portrait.webp")}" x="${px - pw / 2}" y="${py}" width="${pw}" height="${ph}"/>
-  <mask id="ink"><rect class="wipe" x="${W - 520}" y="40" width="470" height="230" fill="#fff"/></mask>
-</defs>
-<g clip-path="url(#frame)">
-  <rect width="${W}" height="${H}" fill="${C.night}"/>
-  <rect width="${W}" height="${H}" fill="url(#haze)"/>
-  <rect width="${W}" height="${H}" fill="url(#sky)"/>
-  <g clip-path="url(#above)"><g class="rise">
-    <g clip-path="url(#left)">${side(1)}</g><g clip-path="url(#right)">${side(-1)}</g>
-    <use href="#word" fill="url(#face)"/>
-  </g></g>
-  <text x="${W - 60}" y="205" text-anchor="end" mask="url(#ink)" style="font:150px f-script" fill="${C.sun}">Wishpax</text>
-  <rect y="${TOP}" width="${W}" height="${H - TOP - 30}" fill="url(#plinth)"/>
-  <rect y="${H - 30}" width="${W}" height="30" fill="#0b1240" opacity=".6"/>
-  ${beams}
-  <rect width="${W}" height="${H}" fill="url(#wash)" style="mix-blend-mode:screen"/>
-  <g class="actor">
-    <use href="#hugo" filter="url(#shadow)" opacity=".4" transform="translate(-14 -18) scale(1.06)" transform-origin="${px} ${py + ph}"/>
-    <ellipse cx="${px}" cy="${TOP + 14}" rx="80" ry="10" fill="#02040f" opacity=".7" filter="url(#soft)"/>
-    <ellipse cx="${px}" cy="${py + ph - 6}" rx="118" ry="12" fill="#02040f" opacity=".8" filter="url(#soft)"/>
-    <use href="#hugo"/>
-    <use href="#hugo" filter="url(#lit)" mask="url(#uplitMask)" opacity=".75"/>
-  </g>
-  <g class="credit" style="animation-delay:1.2s"><text x="80" y="96" fill="${C.sun}" style="font:13px f-strong;letter-spacing:2.9px">${esc(kicker)}</text></g>
-  <g class="credit" style="animation-delay:1.35s">
-    <text x="78" y="152" fill="${C.ink}" style="font:46px f-title;letter-spacing:-1.6px">${line1}</text>
-    <text x="78" y="202" fill="${C.ink}" style="font:46px f-title;letter-spacing:-1.6px"><tspan fill="${C.sun}" style="font:italic 400 48px f-serif;letter-spacing:-1px">${em}</tspan>${esc(rest)}</text>
-  </g>
-</g>
+async function svg({ w, h, title, big = "", small = "", css = "", body }) {
+  const fonts = (big ? await font("big", "Baloo+2:wght@800", big) : "") + (small ? await font("small", "Baloo+2:wght@600", small) : "");
+  return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-labelledby="t">
+<title id="t">${esc(title)}</title>
+<style>${fonts}.b{font-family:big,sans-serif;font-weight:800}.s{font-family:small,sans-serif;font-weight:600}
+${css}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+${body}
 </svg>`;
 }
 
-/* ── Project cards ────────────────────────────────────────────────────────────────────────────────────── */
-const projects = [
-  { id: "chanh-toa", title: "Xứ Đoàn Chánh Tòa Mỹ Tho", kind: "In real use", period: "08/2026 – now", host: "chanhtoa.tnttgiaophanmytho.online",
-    tagline: "A parish portal: mass times across 27 dioceses, the full Bible, and answers on faith.", stack: ["Next.js", "TypeScript", "Firebase", "Graph API"] },
-  { id: "hwj", title: "HWJ — Atelier Heritage", kind: "Coursework", period: "01–04/2026", host: "hwj-demo.hugowishpax.studio",
-    tagline: "A luxury jewellery e-commerce system on MERN: metal-linked pricing, server-verified PayPal checkout, one admin dashboard.", stack: ["React", "Node.js", "MongoDB", "PayPal", "JWT"] },
-  { id: "mhike", title: "M-Hike", kind: "Coursework", period: "07–08/2026", host: "hiking.hugowishpax.studio", award: "Best student award, COMP1786",
-    tagline: "A hiking-trip manager built twice: native Android (Java) and cross-platform (React Native).", stack: ["Java", "React Native", "SQLite", "Firebase"] },
-  { id: "minh-oi-media", title: "Mình Ơi Media", kind: "Client work", period: "03–04/2026", host: "minhoimedia.digital",
-    tagline: "A wedding documentary studio site: pricing, portfolio and the enquiry flow.", stack: ["HTML", "CSS", "JavaScript"] },
-];
-
-async function card(p, i) {
-  const W = 600, H = 300;
-  const lines = wrap(p.tagline, 60).slice(0, 3);
-  const chipW = (s) => Math.round(s.length * 7.6 + 26);
-  let cx = 36;
-  const chips = p.stack.map((s) => { const w = chipW(s); const g = `<g><rect x="${cx}" y="236" width="${w}" height="28" rx="14" fill="none" stroke="${C.cyan}" stroke-opacity=".45"/><text x="${cx + w / 2}" y="255" text-anchor="middle" fill="${C.ink}" style="font:13px f-strong">${esc(s)}</text></g>`; cx += w + 8; return g; }).join("");
-  const css = await faces({ title: p.title, body: p.tagline + p.host, strong: p.kind + p.period + p.stack.join("") + (p.award || "") });
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-labelledby="t">
-<title id="t">${esc(p.title)}: ${esc(p.tagline)}</title>
-<style>${css}${BASE}
-.sheen{animation:sweep 7s ease-in-out ${i * 1.2}s infinite}
-.lamp{animation:breathe 4s ease-in-out ${i * .5}s infinite alternate}
-@keyframes sweep{0%{transform:translateX(-260px)}45%,100%{transform:translateX(${W + 260}px)}}
-@keyframes breathe{to{opacity:.55}}
-</style>
-<defs>
-  <clipPath id="c"><rect width="${W}" height="${H}" rx="26"/></clipPath>
-  <radialGradient id="lamp" cx=".88" cy="0" r=".7"><stop offset="0" stop-color="${C.cobalt}" stop-opacity=".75"/><stop offset="1" stop-color="${C.cobalt}" stop-opacity="0"/></radialGradient>
-  <linearGradient id="sheen" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#cfe9ff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
-</defs>
-<g clip-path="url(#c)">
-  <rect width="${W}" height="${H}" fill="${C.deep}"/>
-  <rect class="lamp" width="${W}" height="${H}" fill="url(#lamp)"/>
-  <rect class="sheen" width="220" height="2" fill="url(#sheen)"/>
-</g>
-<rect x=".5" y=".5" width="${W - 1}" height="${H - 1}" rx="25.5" fill="none" stroke="#fff" stroke-opacity=".08"/>
-<text x="36" y="50" fill="${C.sun}" style="font:13px f-strong;letter-spacing:.4px">${esc(p.kind)}<tspan fill="${C.soft}" dx="10">${esc(p.period)}</tspan></text>
-<text x="${W - 36}" y="50" text-anchor="end" fill="${C.cyan}" style="font:13px f-body">${esc(p.host)}</text>
-<text x="34" y="98" fill="${C.ink}" style="font:34px f-title;letter-spacing:-1px">${esc(p.title)}</text>
-${lines.map((l, n) => `<text x="36" y="${136 + n * 24}" fill="${C.soft}" style="font:16px f-body">${esc(l)}</text>`).join("")}
-${p.award ? `<text x="36" y="${136 + lines.length * 24 + 4}" fill="${C.sun}" style="font:13px f-strong">★ ${esc(p.award)}</text>` : ""}
-${chips}
-</svg>`;
-}
-
-/* ── Stack ────────────────────────────────────────────────────────────────────────────────────────────── */
-const groups = [
-  { color: "#283db7", title: "Languages", items: ["TypeScript", "JavaScript", "Java", "SQL"] },
-  { color: "#08a0ef", title: "Web", items: ["React", "Next.js", "Tailwind CSS"] },
-  { color: "#4a5bd0", title: "Mobile", items: ["Android (Java)", "React Native", "Expo"] },
-  { color: "#3d9fe0", title: "Backend & data", items: ["Node.js", "Express", "MongoDB", "Firebase", "SQLite"] },
-  { color: "#1e2f8f", title: "Integrations & delivery", items: ["JWT", "Google OAuth", "PayPal", "Git", "Vercel"] },
-  { color: "#7d8cf0", title: "Also studied", items: ["PHP", "Python", "C#", "C++"], studied: true },
-];
-
-async function stack() {
-  const W = 1280, ROW = 62, H = 56 + groups.length * ROW;
-  const all = groups.flatMap((g) => g.items).join("");
-  const css = await faces({ title: groups.map((g) => g.title).join(""), strong: all });
+/* Roof and sky */
+function hero(night) {
+  const c = night
+    ? { top: "#0b1146", low: "#4a56c9", cloud: "#5f6bd6", text: "#fff", soft: "#d5dbff", sign: SUN, off: "#3a45a8", post: "#8b96ea" }
+    : { top: "#63c5ff", low: "#dff4ff", cloud: "#fff", text: INK, soft: "#24306f", sign: COBALT, off: "#9fcdf3", post: "#24306f" };
+  const role = "I build web and mobile apps", study = "Final-year Computing student, University of Greenwich (Vietnam)";
+  const tiles = [0, 1, 2, 3].map((r) => {
+    const y = 484 + r * 24, inset = 62 - r * 17;
+    return Array.from({ length: Math.ceil((1280 - inset * 2) / 40) }, (_, i) => `<circle cx="${inset + 20 + i * 40}" cy="${y}" r="20" fill="${(i + r) % 2 ? "#f0603f" : CORAL}"/>`).join("");
+  }).reverse().join("");
+  const sky = night
+    ? `<path d="M1112 62A48 48 0 1 0 1166 118A40 40 0 0 1 1112 62Z" fill="#fff3c4"/>` +
+      [[90, 60], [330, 40], [560, 36], [760, 50], [900, 130], [1010, 60], [1220, 200], [700, 210], [980, 240]].map(([x, y], i) => `<circle class="star" style="animation-delay:${i * 0.5}s" cx="${x}" cy="${y}" r="${3 + (i % 3)}" fill="#fff"/>`).join("")
+    : `<circle cx="1120" cy="110" r="52" fill="${SUN}"/>`;
+  const cloud = (x, y, k, d) => `<g class="cloud" style="animation-duration:${d}s"><g transform="translate(${x} ${y}) scale(${k})" fill="${c.cloud}"><circle cx="40" cy="40" r="28"/><circle cx="78" cy="28" r="36"/><circle cx="120" cy="42" r="26"/><rect x="24" y="40" width="112" height="28" rx="14"/></g></g>`;
+  // Hugo: sunglasses, striped tee, white trousers, sitting on the ridge.
+  const hugo = `<g transform="translate(1096 330)">
+  <g class="leg"><path d="M-14 128 L-24 190" stroke="#fff" stroke-width="26" stroke-linecap="round"/><rect x="-48" y="190" width="38" height="18" rx="9" fill="${INK}"/></g>
+  <g class="leg two"><path d="M18 128 L24 190" stroke="#e8ecfa" stroke-width="26" stroke-linecap="round"/><rect x="8" y="190" width="38" height="18" rx="9" fill="${INK}"/></g>
+  <path d="M-38 142 V74 Q-38 48 0 48 Q38 48 38 74 V142 Z" fill="${INK}"/>
+  ${[66, 84, 102, 120].map((y) => `<rect x="-38" y="${y}" width="76" height="6" fill="#fff"/>`).join("")}
+  <path d="M34 70 Q62 96 52 136" stroke="#f2b98f" stroke-width="16" fill="none" stroke-linecap="round"/>
+  <g class="wave"><path d="M-32 72 Q-66 58 -72 16" stroke="#f2b98f" stroke-width="16" fill="none" stroke-linecap="round"/><circle cx="-73" cy="10" r="12" fill="#f2b98f"/></g>
+  <rect x="-10" y="34" width="20" height="22" fill="#e3a577"/><circle cy="12" r="34" fill="#f2b98f"/>
+  <path d="M-36 10 Q-40 -30 0 -32 Q42 -30 36 10 Q30 -8 8 -10 Q-20 -10 -36 10Z" fill="#1c1d2b"/>
+  <rect x="-28" y="6" width="25" height="16" rx="7" fill="${INK}"/><rect x="3" y="6" width="25" height="16" rx="7" fill="${INK}"/><rect x="-6" y="10" width="12" height="4" fill="${INK}"/>
+  <path d="M-10 30 Q0 39 11 30" stroke="#a8573a" stroke-width="4" fill="none" stroke-linecap="round"/></g>`;
   let n = 0;
-  const rows = groups.map((g, r) => {
-    const y = 48 + r * ROW;
-    let x = 380;
-    const chips = g.items.map((s) => {
-      const w = Math.round(s.length * 9.4 + 36);
-      const chip = `<g class="pop" style="animation-delay:${0.2 + n++ * 0.05}s;transform-origin:${x + w / 2}px ${y + 18}px">` +
-        `<rect x="${x}" y="${y}" width="${w}" height="38" rx="19" fill="${g.studied ? "none" : g.color}" stroke="${g.color}" stroke-width="1.5"/>` +
-        `<text x="${x + w / 2}" y="${y + 25}" text-anchor="middle" fill="${g.studied ? C.soft : "#fff"}" style="font:16px f-strong">${esc(s)}</text></g>`;
-      x += w + 10;
-      return chip;
+  const name = [..."Lê Gia Huy"].map((ch) => `<tspan${ch === " " ? "" : ` class="on" style="animation-delay:${0.4 + n++ * 0.16}s"`}>${ch}</tspan>`).join("");
+  return svg({
+    w: 1280, h: 600, title: `Lê Gia Huy. ${role}. ${study}`, big: "Lê Gia Huy" + role, small: study,
+    css: `.on{fill:${c.sign};animation:on .5s steps(3) both}@keyframes on{from{fill:${c.off}}}
+.cloud{animation:drift 40s ease-in-out infinite alternate}@keyframes drift{from{transform:translateX(-50px)}to{transform:translateX(70px)}}
+.star{animation:blink 4s ease-in-out infinite alternate}@keyframes blink{to{opacity:.25}}
+.wave{transform-origin:-32px 72px;animation:wave 1.1s ease-in-out 2.2s infinite alternate}@keyframes wave{to{transform:rotate(-18deg)}}
+.leg{transform-origin:0 128px;animation:swing 1.8s ease-in-out infinite alternate}.two{animation-direction:alternate-reverse}@keyframes swing{from{transform:rotate(-5deg)}to{transform:rotate(7deg)}}`,
+    body: `<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c.top}"/><stop offset="1" stop-color="${c.low}"/></linearGradient>
+<clipPath id="f"><path d="M0 600V36Q0 0 36 0H1244Q1280 0 1280 36V600Z"/></clipPath><clipPath id="roof"><path d="M70 470H1210L1280 578H0Z"/></clipPath></defs>
+<g clip-path="url(#f)"><rect width="1280" height="600" fill="url(#sky)"/>${sky}
+${cloud(890, 50, 0.9, 34)}${cloud(760, 196, 0.6, 46)}
+<text class="b" x="80" y="118" font-size="54" fill="${c.text}">${role}</text>
+<text class="s" x="82" y="162" font-size="27" fill="${c.soft}">${study}</text>
+${[100, 450, 638, 708].map((x) => `<rect x="${x}" y="400" width="10" height="66" fill="${c.post}"/>`).join("")}
+<text class="b" x="76" y="408" font-size="190" letter-spacing="-3">${name}</text>
+<g clip-path="url(#roof)"><rect y="460" width="1280" height="130" fill="${CORAL}"/>${tiles}</g>
+<rect x="66" y="462" width="1148" height="14" rx="7" fill="#c9452b"/>${hugo}
+<rect y="578" width="1280" height="22" fill="${COBALT}"/></g>`,
+  });
+}
+
+/* Rooms: props are drawn in a 607 x 398 space; words stay above y=122, props below it or to the right. */
+const drop = "M47.43 8.25 A3 3 0 0 1 52.57 8.25 L75.68 46.48 A30 30 0 1 1 24.32 46.48 Z";
+const heart = (x, y, k, f) => `<path transform="translate(${x} ${y}) scale(${k})" d="M0 6C-10-10-30-2-22 14C-16 24-6 30 0 36C6 30 16 24 22 14C30-2 10-10 0 6Z" fill="${f}"/>`;
+const pine = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})"><rect x="-4" y="-8" width="8" height="10" fill="#7a4a2a"/><path d="M0-62 L24-28H-24Z M0-42 L30-6H-30Z" fill="#1f9d6b"/></g>`;
+const house = (x, y, f) => `<g transform="translate(${x} ${y})"><rect x="-20" y="-28" width="40" height="28" fill="${f}"/><path d="M-27-26L0-52L27-26Z" fill="#fff"/><rect class="lit" x="-7" y="-20" width="14" height="13" fill="${SUN}"/></g>`;
+
+const QR = ["111111100101111111", "100000101001000001", "101110100101011101", "101110101101011101", "101110100001011101", "100000101101000001", "111111101011111111", "000000000100000000", "101101110010110101"];
+const rooms = [
+  { id: "hugo-studio", name: "Hugo Studio", line: "A 3D village to wander through", wall: "#5b43c4", floor: "#43309b", text: "#fff",
+    alt: "Hugo Studio: a snow globe with a small village inside",
+    css: `.fl{animation:fall 5s linear infinite}@keyframes fall{from{transform:translateY(-40px);opacity:0}15%{opacity:1}85%{opacity:1}to{transform:translateY(150px);opacity:0}}.lit{animation:lit 3s ease-in-out infinite alternate}@keyframes lit{to{opacity:.45}}`,
+    art: `<defs><clipPath id="g"><circle cx="420" cy="230" r="106"/></clipPath></defs><circle cx="420" cy="230" r="112" fill="#cfe9ff"/><g clip-path="url(#g)"><rect x="300" y="110" width="240" height="240" fill="#1d2b86"/><ellipse cx="420" cy="334" rx="140" ry="52" fill="#fff"/>${pine(352, 300, 0.9)}${house(398, 304, CORAL)}${house(456, 298, CYAN)}${pine(500, 304, 0.7)}${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => `<circle class="fl" style="animation-delay:${-i * 0.5}s" cx="${330 + ((i * 67) % 180)}" cy="${160 + ((i * 31) % 50)}" r="4" fill="#fff"/>`).join("")}</g><path d="M350 326H490L506 362H334Z" fill="${SUN}"/><path d="M350 176Q366 146 396 138" stroke="#fff" stroke-width="9" stroke-linecap="round" fill="none" opacity=".7"/>
+<g transform="translate(96 232) scale(1.25)"><path d="${drop}" fill="${CYAN}"/><circle cx="40" cy="60" r="5" fill="${INK}"/><circle cx="60" cy="60" r="5" fill="${INK}"/><path d="M42 72Q50 80 58 72" stroke="${INK}" stroke-width="4" fill="none" stroke-linecap="round"/></g>` },
+  { id: "kairo", name: "Kairo", line: "A calm planner for busy days", wall: "#ffcf4a", floor: "#e0a51d", text: INK,
+    alt: "Kairo: a wall clock next to a list ticking itself off",
+    css: `.m{transform-origin:432px 226px;animation:turn 12s linear infinite}.h{transform-origin:432px 226px;animation:turn 144s linear infinite}@keyframes turn{to{transform:rotate(360deg)}}.tick{stroke-dasharray:40;animation:tick 6s ease-out infinite}@keyframes tick{0%,8%{stroke-dashoffset:40}18%,92%{stroke-dashoffset:0}100%{stroke-dashoffset:40}}`,
+    art: `<circle cx="432" cy="226" r="106" fill="${INK}"/><circle cx="432" cy="226" r="90" fill="#fff"/>${Array.from({ length: 12 }, (_, i) => `<rect x="429" y="144" width="6" height="${i % 3 ? 9 : 18}" rx="3" fill="${COBALT}" transform="rotate(${i * 30} 432 226)"/>`).join("")}<path class="h" d="M432 226V178" stroke="${INK}" stroke-width="12" stroke-linecap="round"/><path class="m" d="M432 226V160" stroke="${CORAL}" stroke-width="8" stroke-linecap="round"/><circle cx="432" cy="226" r="9" fill="${INK}"/>
+<rect x="66" y="152" width="188" height="178" rx="14" fill="#fff"/><path d="M66 184V166Q66 152 80 152H240Q254 152 254 166V184Z" fill="${CORAL}"/>${[0, 1, 2].map((i) => `<rect x="86" y="${204 + i * 40}" width="26" height="26" rx="7" fill="#e6ebff"/><path class="tick" style="animation-delay:${i * 0.7}s" d="M91 ${217 + i * 40}l7 8 14-17" stroke="${COBALT}" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><rect x="126" y="${212 + i * 40}" width="${[100, 74, 90][i]}" height="10" rx="5" fill="#c4ccf0"/>`).join("")}` },
+  { id: "hugo-lab", name: "Hugo Lab", line: "I share how the web is built", wall: "#a9ecd6", floor: "#6fcdb0", text: INK,
+    alt: "Hugo Lab: a flask bubbling beside a computer",
+    css: `.bub{animation:bub 3.2s ease-in infinite}@keyframes bub{from{transform:translateY(0);opacity:1}to{transform:translateY(-130px);opacity:0}}.cur{animation:cur 1s steps(2) infinite}@keyframes cur{to{opacity:0}}`,
+    art: `<rect x="50" y="322" width="507" height="18" rx="9" fill="#7a4a2a"/><rect x="78" y="340" width="14" height="58" fill="#5f3820"/><rect x="515" y="340" width="14" height="58" fill="#5f3820"/>
+<rect x="84" y="156" width="222" height="142" rx="14" fill="${INK}"/><rect x="180" y="298" width="30" height="24" fill="${INK}"/>${[[106, 178, 60, CYAN], [126, 202, 96, SUN], [126, 226, 70, "#fff"], [106, 250, 46, CYAN]].map(([x, y, w, f]) => `<rect x="${x}" y="${y}" width="${w}" height="12" rx="6" fill="${f}"/>`).join("")}<rect class="cur" x="162" y="246" width="8" height="20" fill="#fff"/>
+${[0, 1, 2, 3].map((i) => `<circle class="bub" style="animation-delay:${i * 0.8}s" cx="${428 + (i % 2) * 18}" cy="236" r="${7 + (i % 3) * 3}" fill="#c653d6"/>`).join("")}
+<path d="M414 194H460V240L508 306Q514 322 496 322H378Q360 322 366 306L414 240Z" fill="#fff" opacity=".85"/><path d="M396 266H478L506 306Q512 320 496 320H378Q362 320 368 306Z" fill="#c653d6"/><rect x="406" y="184" width="62" height="14" rx="7" fill="#fff"/>` },
+  { id: "qr-hugo", name: "QR Hugo", line: "QR codes in your own colours", wall: "#eef1ff", floor: "#c9d1fb", text: INK,
+    alt: "QR Hugo: a tiled wall that changes colour like a QR code",
+    css: `.q{animation:hue 6s ease-in-out infinite}@keyframes hue{0%,30%{fill:${COBALT}}45%,65%{fill:${CORAL}}80%,95%{fill:#12a37a}}`,
+    art: QR.map((r, y) => [...r].map((v, x) => (v === "1" ? `<rect class="q" style="animation-delay:${((x + y) * 0.05).toFixed(2)}s" x="${70 + x * 26}" y="${142 + y * 22}" width="24" height="20" rx="5" fill="${COBALT}"/>` : "")).join("")).join("") },
+  { id: "chanh-toa", name: "Chánh Tòa Mỹ Tho", line: "A parish portal in daily use", wall: "#24489e", floor: "#193478", text: "#fff",
+    alt: "Xứ Đoàn Chánh Tòa Mỹ Tho: a bell swinging beside a stained-glass window",
+    css: `.bell{transform-origin:178px 140px;animation:bell 1.6s ease-in-out infinite alternate}@keyframes bell{from{transform:rotate(-13deg)}to{transform:rotate(13deg)}}.ray{animation:ray 5s ease-in-out infinite alternate}@keyframes ray{from{opacity:.1}to{opacity:.32}}`,
+    art: `<defs><clipPath id="w"><path d="M360 340V218Q360 138 432 138Q504 138 504 218V340Z"/></clipPath></defs><path class="ray" d="M360 340L250 398H470L504 340Z" fill="${SUN}"/><path d="M350 350V218Q350 128 432 128Q514 128 514 218V350Z" fill="#fff"/><g clip-path="url(#w)">${[CYAN, SUN, CORAL, "#2fb58c", "#c653d6", "#fff0b8", SUN, CYAN, "#2fb58c", CORAL, CYAN, "#c653d6"].map((f, i) => `<rect x="${360 + (i % 3) * 48}" y="${138 + Math.floor(i / 3) * 51}" width="48" height="51" fill="${f}"/>`).join("")}<path d="M432 138V340M360 222H504" stroke="#fff" stroke-width="12"/></g>
+<rect x="88" y="132" width="180" height="14" rx="7" fill="#7a4a2a"/><g class="bell"><circle cx="178" cy="262" r="15" fill="#c98a00"/><path d="M168 146H188V160Q226 168 228 214Q230 240 244 252H112Q126 240 128 214Q130 168 168 160Z" fill="${SUN}"/></g>` },
+  { id: "hwj", name: "HWJ Atelier", line: "A jewellery shop, checkout included", wall: "#ffc2d1", floor: "#ee98ae", text: INK,
+    alt: "HWJ Atelier Heritage: a diamond ring in a display case",
+    css: `.sp{transform-box:fill-box;transform-origin:center;animation:sp 2.8s ease-in-out infinite}@keyframes sp{0%,100%{transform:scale(0)}50%{transform:scale(1) rotate(45deg)}}.ring{animation:fl 3s ease-in-out infinite alternate}@keyframes fl{to{transform:translateY(-10px)}}`,
+    art: `<rect x="190" y="332" width="230" height="66" fill="#8c2f4b"/><rect x="176" y="318" width="258" height="18" rx="9" fill="#b34467"/><rect x="204" y="136" width="202" height="182" rx="16" fill="#fff" opacity=".55"/><g class="ring"><circle cx="305" cy="256" r="38" fill="none" stroke="${SUN}" stroke-width="13"/><path d="M279 176H331L349 196L305 232L261 196Z" fill="${CYAN}"/><path d="M279 176L289 196L305 232L321 196L331 176Z" fill="#a5edff"/><path d="M261 196H349" stroke="#fff" stroke-width="4"/></g>${[[236, 170, 0], [378, 188, 0.9], [366, 280, 1.8], [96, 236, 0.5], [508, 220, 1.4]].map(([x, y, d]) => `<path class="sp" style="animation-delay:${d}s" d="M${x} ${y - 18}L${x + 5} ${y - 5}L${x + 18} ${y}L${x + 5} ${y + 5}L${x} ${y + 18}L${x - 5} ${y + 5}L${x - 18} ${y}L${x - 5} ${y - 5}Z" fill="#fff"/>`).join("")}` },
+  { id: "mhike", name: "M-Hike", line: "Best Student award, Mobile Apps", wall: "#8fd6ff", floor: "#58b0e4", text: INK,
+    alt: "M-Hike: a trail climbing a mountain, and a trophy for best student",
+    css: `.trail{stroke-dasharray:4 14}.flag{transform-origin:330px 146px;animation:flag 1.4s ease-in-out infinite alternate}@keyframes flag{to{transform:skewY(9deg)}}`,
+    art: `<path d="M150 398L330 176L510 398Z" fill="#2f7d5b"/><path d="M330 176L376 233L352 224L330 246L308 226L285 232Z" fill="#fff"/><path d="M20 398L130 268L240 398Z" fill="#3f9a71"/><path class="trail" d="M214 392Q300 372 372 352Q300 326 292 300Q352 282 330 200" stroke="${CREAM}" stroke-width="6" stroke-linecap="round" fill="none"/><path d="M330 180V136" stroke="${INK}" stroke-width="6"/><path class="flag" d="M330 134L372 148L330 162Z" fill="${CORAL}"/>
+<g><animateMotion dur="9s" repeatCount="indefinite" path="M214 392Q300 372 372 352Q300 326 292 300Q352 282 330 200" keyPoints="0;1;1" keyTimes="0;.85;1" calcMode="linear"/><circle r="13" fill="${CORAL}" stroke="#fff" stroke-width="4"/></g>
+<g transform="translate(520 236)"><path d="M-34-52H34V-20Q34 20 0 24Q-34 20-34-20Z" fill="${SUN}"/><path d="M-34-42H-52Q-52-6-28-4M34-42H52Q52-6 28-4" stroke="${SUN}" stroke-width="9" fill="none"/><rect x="-7" y="22" width="14" height="26" fill="#d99a00"/><rect x="-30" y="46" width="60" height="16" rx="5" fill="${INK}"/><rect x="-66" y="62" width="132" height="12" rx="6" fill="#7a4a2a"/></g>` },
+  { id: "minh-oi-media", name: "Mình Ơi Media", line: "A site for a wedding film studio", wall: "#ff9d7d", floor: "#e67a58", text: INK,
+    alt: "Mình Ơi Media: a camera flashing beside a line of photos",
+    css: `.flash{transform-box:fill-box;transform-origin:center;animation:flash 4s ease-out infinite}@keyframes flash{0%,86%{opacity:0;transform:scale(.3)}90%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.2)}}.ph{animation:sway 2.4s ease-in-out infinite alternate}@keyframes sway{from{transform:rotate(-4deg)}to{transform:rotate(4deg)}}`,
+    art: `<path d="M20 150Q170 184 330 150" stroke="${INK}" stroke-width="4" fill="none"/>${[[74, 159, CYAN], [174, 167, SUN], [274, 160, "#c653d6"]].map(([x, y, f], i) => `<g class="ph" style="transform-origin:${x}px ${y}px;animation-delay:${-i * 0.8}s"><rect x="${x - 38}" y="${y}" width="76" height="92" rx="5" fill="#fff"/><rect x="${x - 30}" y="${y + 9}" width="60" height="56" fill="${f}"/>${heart(x, y + 24, 0.8, "#fff")}<rect x="${x - 5}" y="${y - 9}" width="10" height="20" rx="3" fill="${INK}"/></g>`).join("")}
+<path d="M462 268L416 392M462 268L508 392M462 268V392" stroke="${INK}" stroke-width="10" stroke-linecap="round"/><rect x="392" y="182" width="140" height="90" rx="16" fill="${INK}"/><rect x="424" y="166" width="46" height="22" rx="6" fill="${INK}"/><circle cx="462" cy="228" r="33" fill="#fff"/><circle cx="462" cy="228" r="22" fill="${COBALT}"/><circle cx="454" cy="220" r="6" fill="#fff"/><path class="flash" d="M520 118L530 154L566 164L530 174L520 210L510 174L474 164L510 154Z" fill="#fff"/>` },
+];
+
+const room = (r, i) => svg({
+  w: 640, h: 420, title: r.alt, big: r.name, small: r.line, css: r.css,
+  body: `<rect width="640" height="420" fill="${COBALT}"/><g transform="translate(${i % 2 ? 11 : 22} 0)"><svg width="607" height="398"><rect width="607" height="398" fill="${r.wall}"/><rect y="350" width="607" height="48" fill="${r.floor}"/>${r.art}
+<text class="b" x="28" y="66" font-size="54" letter-spacing="-.5" fill="${r.text}">${esc(r.name)}</text><text class="s" x="29" y="102" font-size="28" fill="${r.text}">${esc(r.line)}</text></svg></g><rect y="398" width="640" height="4" fill="${SLAB}"/>`,
+});
+
+/* Ground floor: the tools, hanging on a pegboard */
+const TOOLS = [["TypeScript", "React", "Next.js", "Three.js", "Node.js"], ["React Native", "Java", "MongoDB", "Firebase", "Vercel"]];
+function workshop() {
+  const colors = [CYAN, SUN, "#fff", CORAL, "#8df0cf"];
+  let n = 0;
+  const tags = TOOLS.map((row, r) => {
+    const widths = row.map((t) => t.length * 21 + 52), gap = (1236 - 80 - widths.reduce((a, b) => a + b)) / (row.length - 1);
+    let x = 62;
+    return row.map((t, i) => {
+      const w = widths[i], y = 100 + r * 118, g = `<g class="tag" style="transform-origin:${x + w / 2}px ${y - 26}px;animation-delay:${-(n++ * 0.7)}s"><path d="M${x + 24} ${y + 4}L${x + w / 2} ${y - 26}L${x + w - 24} ${y + 4}" stroke="#fff" stroke-width="3" fill="none"/><rect x="${x}" y="${y}" width="${w}" height="62" rx="14" fill="${colors[(i + r * 2) % 5]}"/><text class="b" x="${x + w / 2}" y="${y + 44}" text-anchor="middle" font-size="37" fill="${INK}">${t}</text></g><circle cx="${x + w / 2}" cy="${y - 27}" r="7" fill="${INK}"/>`;
+      x += w + gap;
+      return g;
     }).join("");
-    return `<circle cx="64" cy="${y + 19}" r="6" fill="${g.color}"/><text x="84" y="${y + 27}" fill="${C.ink}" style="font:24px f-title;letter-spacing:-.6px">${esc(g.title)}</text>${chips}`;
   }).join("");
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-labelledby="t">
-<title id="t">Tech stack: ${esc(groups.map((g) => `${g.title}: ${g.items.join(", ")}`).join("; "))}</title>
-<style>${css}${BASE}
-.pop{animation:pop .5s cubic-bezier(.3,1.6,.5,1) both}
-@keyframes pop{from{opacity:0;transform:scale(.6)}}
-</style>
-<defs><radialGradient id="g" cx=".95" cy="0" r=".8"><stop offset="0" stop-color="${C.cobalt}" stop-opacity=".45"/><stop offset="1" stop-color="${C.cobalt}" stop-opacity="0"/></radialGradient></defs>
-<rect width="${W}" height="${H}" rx="32" fill="${C.night}"/><rect width="${W}" height="${H}" rx="32" fill="url(#g)"/>
-${rows}
-</svg>`;
+  return svg({
+    w: 1280, h: 340, title: `Tools I use most: ${TOOLS.flat().join(", ")}`, big: TOOLS.flat().join(""),
+    css: `.tag{animation:hang 2.8s ease-in-out infinite alternate}@keyframes hang{from{transform:rotate(-1.6deg)}to{transform:rotate(1.6deg)}}`,
+    body: `<defs><pattern id="peg" width="34" height="34" patternUnits="userSpaceOnUse"><circle cx="17" cy="17" r="3.5" fill="#1e7a86"/></pattern></defs><rect width="1280" height="340" fill="${COBALT}"/><rect x="22" width="1236" height="318" fill="#2799a6"/><rect x="22" width="1236" height="318" fill="url(#peg)"/>${tags}`,
+  });
 }
 
-/* ── Footer: the Hugo droplet under a footlight ───────────────────────────────────────────────────────── */
-async function footer() {
-  const W = 1280, H = 220;
-  const css = await faces({ title: "Thanks for stopping by.", body: "portfolio.hugowishpax.studio" });
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-labelledby="t">
-<title id="t">Thanks for stopping by. portfolio.hugowishpax.studio</title>
-<style>${css}${BASE}
-.halo{animation:breathe 3.2s ease-in-out infinite alternate}
-.drop{animation:drop 1s cubic-bezier(.3,1.5,.5,1) .2s both}
-@keyframes breathe{from{opacity:.35}}
-@keyframes drop{from{opacity:0;transform:translateY(-40px)}}
-</style>
-<defs>
-  <filter id="glow" x="-60%" y="-40%" width="220%" height="180%"><feGaussianBlur stdDeviation="9"/></filter>
-  <radialGradient id="g" cx=".5" cy="1" r=".7"><stop offset="0" stop-color="${C.cobalt}" stop-opacity=".55"/><stop offset="1" stop-color="${C.cobalt}" stop-opacity="0"/></radialGradient>
-  <path id="d" d="M47.43 8.25 A3 3 0 0 1 52.57 8.25 L75.68 46.48 A30 30 0 1 1 24.32 46.48 Z"/>
-</defs>
-<rect width="${W}" height="${H}" rx="32" fill="${C.night}"/><rect width="${W}" height="${H}" rx="32" fill="url(#g)"/>
-<g class="drop"><g transform="translate(398 52) scale(1.25)">
-  <use href="#d" class="halo" fill="${C.cyan}" filter="url(#glow)"/><use href="#d" fill="${C.cyan}"/>
-</g></g>
-<text x="510" y="112" fill="${C.ink}" style="font:40px f-title;letter-spacing:-1.2px">Thanks for stopping by.</text>
-<text x="512" y="146" fill="${C.soft}" style="font:18px f-body">portfolio.hugowishpax.studio</text>
-</svg>`;
-}
+/* The lawn: one letterbox per link */
+const boxes = [["portfolio", "Portfolio", CORAL], ["linkedin", "LinkedIn", CYAN], ["instagram", "Instagram", "#ff9ec0"], ["tiktok", "TikTok", "#fff"], ["youtube", "YouTube", SUN]];
+const box = ([, label, f], i) => svg({
+  w: 256, h: 300, title: label, big: label,
+  css: `.let{animation:let 5s ease-in-out ${i * 0.6}s infinite}@keyframes let{0%,55%,100%{transform:translateY(0)}65%,90%{transform:translateY(-34px)}}`,
+  body: `<defs><clipPath id="f"><path d="M0 0H256V${i === 4 ? 264 : 300}${i === 4 ? "Q256 300 220 300" : ""}H${i ? 0 : 36}${i ? "" : "Q0 300 0 264"}Z"/></clipPath></defs><g clip-path="url(#f)"><rect width="256" height="300" fill="#38b36f"/>${[0, 1, 2, 3].map((k) => `<circle cx="${32 + k * 64}" cy="0" r="38" fill="#218a55"/>`).join("")}<rect y="256" width="256" height="44" fill="#e9dcc0"/></g>
+<rect x="118" y="190" width="20" height="86" fill="#7a4a2a"/><g class="let"><rect x="74" y="84" width="108" height="62" rx="6" fill="#fff"/><path d="M76 88L128 122L180 88" stroke="#c4ccf0" stroke-width="6" fill="none"/></g><rect x="14" y="118" width="228" height="82" rx="20" fill="${f}"/><rect x="66" y="126" width="124" height="7" rx="3.5" fill="${INK}"/><text class="b" x="128" y="180" text-anchor="middle" font-size="42" fill="${INK}">${label}</text>`,
+});
 
-const out = { "hero.svg": await hero(), "stack.svg": await stack(), "footer.svg": await footer() };
-for (const [i, p] of projects.entries()) out[`project-${p.id}.svg`] = await card(p, i);
-for (const [name, svg] of Object.entries(out)) {
-  writeFileSync(here(`assets/${name}`), svg);
-  console.log(`${name.padEnd(28)} ${(svg.length / 1024).toFixed(0)} KB`);
-}
+mkdirSync(here("assets/"), { recursive: true });
+const out = { "roof-day.svg": await hero(false), "roof-night.svg": await hero(true), "workshop.svg": await workshop() };
+for (const [i, r] of rooms.entries()) out[`room-${r.id}.svg`] = await room(r, i);
+for (const [i, b] of boxes.entries()) out[`box-${b[0]}.svg`] = await box(b, i);
+for (const old of readdirSync(here("assets/"))) if (old.endsWith(".svg") && !out[old]) rmSync(here(`assets/${old}`));
+for (const [name, s] of Object.entries(out)) writeFileSync(here(`assets/${name}`), s);
+console.log(`${Object.keys(out).length} files, ${(Object.values(out).reduce((a, s) => a + s.length, 0) / 1024).toFixed(0)} KB`);

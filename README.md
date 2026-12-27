@@ -1,28 +1,41 @@
-<a href="https://portfolio.hugowishpax.studio">
-  <img src="assets/hero.svg" width="100%" alt="Lê Gia Huy (Hugo Wishpax): full-stack software engineer, web and mobile">
-</a>
+<p><a href="https://portfolio.hugowishpax.studio"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/roof-night.svg"><img align="top" src="assets/roof-day.svg" width="100%" alt="Lê Gia Huy. I build web and mobile apps. Final-year Computing student, University of Greenwich (Vietnam)."></picture></a><a href="https://www.hugowishpax.studio"><img align="top" src="assets/room-hugo-studio.svg" width="50%" alt="Hugo Studio, a 3D village to wander through"></a><a href="https://kairo.hugowishpax.studio"><img align="top" src="assets/room-kairo.svg" width="50%" alt="Kairo, a calm planner for busy days"></a><a href="https://education.hugowishpax.studio"><img align="top" src="assets/room-hugo-lab.svg" width="50%" alt="Hugo Lab, where I share how the web is built"></a><a href="https://qr.hugowishpax.studio"><img align="top" src="assets/room-qr-hugo.svg" width="50%" alt="QR Hugo, QR codes in your own colours"></a><a href="https://chanhtoa.tnttgiaophanmytho.online"><img align="top" src="assets/room-chanh-toa.svg" width="50%" alt="Xứ Đoàn Chánh Tòa Mỹ Tho, a parish portal in daily use"></a><a href="https://hwj-demo.hugowishpax.studio"><img align="top" src="assets/room-hwj.svg" width="50%" alt="HWJ Atelier Heritage, a jewellery shop with checkout"></a><a href="https://hiking.hugowishpax.studio"><img align="top" src="assets/room-mhike.svg" width="50%" alt="M-Hike, a hiking app that won Best Student in Mobile Apps"></a><a href="https://minhoimedia.digital"><img align="top" src="assets/room-minh-oi-media.svg" width="50%" alt="Mình Ơi Media, a site for a wedding film studio"></a><a href="https://portfolio.hugowishpax.studio/en"><img align="top" src="assets/workshop.svg" width="100%" alt="Tools I use most: TypeScript, React, Next.js, Three.js, Node.js, React Native, Java, MongoDB, Firebase, Vercel"></a><a href="https://portfolio.hugowishpax.studio"><img align="top" src="assets/box-portfolio.svg" width="20%" alt="Portfolio"></a><a href="https://www.linkedin.com/in/hugo-wishpax-le-886963345"><img align="top" src="assets/box-linkedin.svg" width="20%" alt="LinkedIn"></a><a href="https://www.instagram.com/hugowishpax"><img align="top" src="assets/box-instagram.svg" width="20%" alt="Instagram"></a><a href="https://www.tiktok.com/@pethugowishpaxle"><img align="top" src="assets/box-tiktok.svg" width="20%" alt="TikTok"></a><a href="https://www.youtube.com/@By_Hugo_Hi"><img align="top" src="assets/box-youtube.svg" width="20%" alt="YouTube"></a></p>
 
-### Hi, I'm Huy
+**Every room opens a project.** I'm Huy, a final-year BSc (Hons) Computing student at the University of Greenwich (Vietnam). I like owning a project end to end: talking through what it needs, designing it, shipping it and keeping it running. I'm looking for an internship in Ho Chi Minh City.
 
-Final-year Software Engineering student at the **University of Greenwich (Vietnam)**, building full-stack web and mobile apps with React, Next.js, Node.js and React Native. I like owning a project end to end: talking through what it needs, designing it, shipping it, and keeping it running.
+<details>
+<summary><b>What is in each room</b></summary>
+<br>
 
-Right now I'm **looking for an internship in Ho Chi Minh City**.
+| Room | What it does | Built with |
+|---|---|---|
+| [Hugo Studio](https://www.hugowishpax.studio) | A 3D village, and one account for every app I run. Non-profit | React, Three.js, Node.js, MongoDB |
+| [Kairo](https://kairo.hugowishpax.studio) | Tasks, classes, appointments and email deadlines on one screen. Non-profit, invite only | React, Node.js, Redis |
+| [Hugo Lab](https://education.hugowishpax.studio) | Short pieces on building for the web, free to use | React, Three.js, Express, MongoDB |
+| [QR Hugo](https://qr.hugowishpax.studio) | QR codes with your colours, shapes and logo, plus an API | React, Vite, Cloudflare Workers |
+| [Chánh Tòa Mỹ Tho](https://chanhtoa.tnttgiaophanmytho.online) | Mass times across 27 dioceses, the full Bible and answers on faith | Next.js, TypeScript, Firebase |
+| [HWJ Atelier Heritage](https://hwj-demo.hugowishpax.studio) | Metal-linked prices, server-checked PayPal payment, one admin dashboard. Coursework, [source](https://github.com/Hugo-huy2004/HWJ_demo) | React, Node.js, MongoDB |
+| [M-Hike](https://hiking.hugowishpax.studio) | A hiking app built twice, native Android and cross-platform. Best Student, COMP1786, Summer 2026, [source](https://github.com/Hugo-huy2004/Hiking_App) | Java, React Native, SQLite, Firebase |
+| [Mình Ơi Media](https://minhoimedia.digital) | Prices, portfolio and enquiries for a wedding film studio. Client work, [source](https://github.com/Hugo-huy2004/job_01_MinhOi_Media_studio) | HTML, CSS, JavaScript |
 
-### Selected work
+</details>
 
-<a href="https://chanhtoa.tnttgiaophanmytho.online"><img src="assets/project-chanh-toa.svg" width="49%" alt="Xứ Đoàn Chánh Tòa Mỹ Tho: a parish portal in real use"></a>
-<a href="https://hwj-demo.hugowishpax.studio"><img src="assets/project-hwj.svg" width="49%" alt="HWJ Atelier Heritage: MERN jewellery e-commerce"></a>
-<a href="https://hiking.hugowishpax.studio"><img src="assets/project-mhike.svg" width="49%" alt="M-Hike: hiking app, native Android and React Native"></a>
-<a href="https://minhoimedia.digital"><img src="assets/project-minh-oi-media.svg" width="49%" alt="Mình Ơi Media: wedding studio website"></a>
+<details>
+<summary><b>Everything in the toolbox</b></summary>
+<br>
 
-Source: [HWJ](https://github.com/Hugo-huy2004/HWJ_demo) · [M-Hike](https://github.com/Hugo-huy2004/Hiking_App) · [Mình Ơi Media](https://github.com/Hugo-huy2004/job_01_MinhOi_Media_studio) · more on the [portfolio](https://portfolio.hugowishpax.studio)
+- **Languages:** TypeScript, JavaScript, Java, SQL
+- **Web:** React, Next.js, Three.js, Tailwind CSS
+- **Mobile:** Android (Java), React Native, Expo
+- **Backend and data:** Node.js, Express, MongoDB, Redis, Firebase, SQLite
+- **Around it:** JWT, Google OAuth, PayPal, Git, Vercel, Cloudflare
+- **Also studied:** PHP, Python, C#, C++
 
-### Stack
+</details>
 
-<img src="assets/stack.svg" width="100%" alt="Languages: TypeScript, JavaScript, Java, SQL. Web: React, Next.js, Tailwind CSS. Mobile: Android (Java), React Native, Expo. Backend and data: Node.js, Express, MongoDB, Firebase, SQLite. Integrations: JWT, Google OAuth, PayPal, Git, Vercel. Also studied: PHP, Python, C#, C++.">
+<details>
+<summary><b>Tiếng Việt</b></summary>
+<br>
 
-### Say hello
+Mình là Lê Gia Huy (Hugo Wishpax), sinh viên năm cuối ngành Computing tại University of Greenwich (Việt Nam). Mình làm web và ứng dụng di động, theo một dự án từ lúc trao đổi nhu cầu, thiết kế, đưa lên mạng cho tới lúc vận hành. Mình đang tìm nơi thực tập tại TP. Hồ Chí Minh. Mỗi căn phòng ở trên là một dự án, bấm vào để ghé xem.
 
-[Portfolio](https://portfolio.hugowishpax.studio) · [Email](mailto:hugowishpax@gmail.com) · [Instagram](https://instagram.com/hugowishpax) · [TikTok](https://tiktok.com/@pethugowishpaxle) · [YouTube](https://youtube.com/@By_Hugo_Hi)
-
-<a href="https://portfolio.hugowishpax.studio"><img src="assets/footer.svg" width="100%" alt="Thanks for stopping by."></a>
+</details>
