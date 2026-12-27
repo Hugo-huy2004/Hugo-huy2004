@@ -130,10 +130,33 @@ ${[0, 1, 2, 3].map((i) => `<circle class="bub" style="animation-delay:${i * 0.8}
 ];
 
 const room = (r, i) => svg({
-  w: 640, h: 420, title: r.alt, big: r.name, small: r.line, css: r.css,
+  w: 640, h: 420, title: r.alt, big: r.name + "Visit", small: r.line, css: r.css + `.go{animation:go 1.6s ease-in-out ${(i % 4) * 0.4}s infinite alternate}@keyframes go{to{transform:translateX(6px)}}`,
   body: `<rect width="640" height="420" fill="${COBALT}"/><g transform="translate(${i % 2 ? 11 : 22} 0)"><svg width="607" height="398"><rect width="607" height="398" fill="${r.wall}"/><rect y="350" width="607" height="48" fill="${r.floor}"/>${r.art}
-<text class="b" x="28" y="66" font-size="54" letter-spacing="-.5" fill="${r.text}">${esc(r.name)}</text><text class="s" x="29" y="102" font-size="28" fill="${r.text}">${esc(r.line)}</text></svg></g><rect y="398" width="640" height="4" fill="${SLAB}"/>`,
+<text class="b" x="28" y="66" font-size="${r.name.length > 14 ? 47 : 54}" letter-spacing="-.5" fill="${r.text}">${esc(r.name)}</text><text class="s" x="29" y="102" font-size="28" fill="${r.text}">${esc(r.line)}</text>
+<rect x="470" y="28" width="116" height="46" rx="23" fill="${r.text}"/><text class="b" x="488" y="60" font-size="27" fill="${r.wall}">Visit</text><path class="go" d="M556 42l9 9-9 9" stroke="${r.wall}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg></g><rect y="398" width="640" height="4" fill="${SLAB}"/>`,
 });
+
+/* Trophy room: facts that can be checked on GitHub or the portfolio. Update the numbers here when they grow. */
+const TROPHIES = [["8", "projects live"], ["Best Student", "Mobile Apps, Greenwich, Summer 2026"], ["1,100+", "contributions in 2026"]];
+function trophies() {
+  const star = (x, y, k, d) => `<path class="sp" style="animation-delay:${d}s" transform="translate(${x} ${y}) scale(${k})" d="M0-18L5-5L18 0L5 5L0 18L-5 5L-18 0L-5-5Z" fill="#fff"/>`;
+  const [live, best, contrib] = TROPHIES, G = "#e0a000";
+  return svg({
+    w: 1280, h: 420, title: `Trophy room. ${best.join(", ")}. ${live.join(" ")}. ${contrib.join(" ")}.`, big: TROPHIES.map((t) => t[0]).join(""), small: TROPHIES.map((t) => t[1]).join(""),
+    css: `.sp{animation:sp 2.8s ease-in-out infinite}@keyframes sp{0%,100%{opacity:0}50%{opacity:1}}.beam{animation:beam 4s ease-in-out infinite alternate}@keyframes beam{from{opacity:.16}to{opacity:.34}}
+.rk{animation:rk 2s ease-in-out infinite alternate}@keyframes rk{to{transform:translateY(-12px)}}.fire{transform-origin:214px 214px;animation:fire .35s ease-in-out infinite alternate}@keyframes fire{to{transform:scaleY(.6)}}
+.bar{transform-box:fill-box;transform-origin:bottom;animation:grow .8s cubic-bezier(.3,1.4,.5,1) both}@keyframes grow{from{transform:scaleY(0)}}`,
+    body: `<rect width="1280" height="420" fill="${COBALT}"/><rect x="22" width="1236" height="398" fill="#c23a57"/><rect x="22" y="350" width="1236" height="48" fill="#8f2540"/>
+<path class="beam" d="M600 0H680L850 398H430Z" fill="#ffe9a8"/>
+<g transform="translate(640 0)"><path d="M-62 30H62V84Q62 150 0 158Q-62 150-62 84Z" fill="${SUN}"/><path d="M-62 46H-96Q-96 112-50 116M62 46H96Q96 112 50 116" stroke="${SUN}" stroke-width="15" fill="none"/><path d="M-36 44V84Q-36 112-20 126" stroke="#fff" stroke-width="9" stroke-linecap="round" fill="none" opacity=".75"/><rect x="-12" y="154" width="24" height="36" fill="${G}"/><rect x="-58" y="188" width="116" height="26" rx="8" fill="${INK}"/><path d="M0 56l10 21 23 3-17 16 4 23-20-11-20 11 4-23-17-16 23-3Z" fill="#fff"/></g>
+<rect x="420" y="214" width="440" height="136" rx="16" fill="#fff"/><text class="b" x="640" y="280" text-anchor="middle" font-size="60" fill="${INK}">${best[0]}</text><text class="s" x="640" y="322" text-anchor="middle" font-size="24" fill="${INK}">${best[1]}</text>
+<g class="rk"><path class="fire" d="M196 214Q214 268 232 214Z" fill="${SUN}"/><path d="M214 66Q258 112 246 214H182Q170 112 214 66Z" fill="#fff"/><path d="M182 160L152 214H183ZM246 160L276 214H245Z" fill="${CORAL}"/><circle cx="214" cy="140" r="17" fill="${CYAN}" stroke="${INK}" stroke-width="6"/></g>
+<text class="b" x="214" y="304" text-anchor="middle" font-size="62" fill="#fff">${live[0]}</text><text class="s" x="214" y="336" text-anchor="middle" font-size="26" fill="#fff">${live[1]}</text>
+${[34, 58, 46, 84, 70, 112, 136].map((h, i) => `<rect class="bar" style="animation-delay:${0.3 + i * 0.09}s" x="${968 + i * 28}" y="${244 - h}" width="22" height="${h}" rx="6" fill="${["#9be9a8", "#40c463", "#30a14e"][i % 3]}"/>`).join("")}
+<text class="b" x="1064" y="304" text-anchor="middle" font-size="58" fill="#fff">${contrib[0]}</text><text class="s" x="1064" y="336" text-anchor="middle" font-size="26" fill="#fff">${contrib[1]}</text>
+${star(500, 80, 1, 0)}${star(782, 56, 0.8, 0.9)}${star(800, 170, 1.1, 1.8)}${star(482, 176, 0.7, 1.3)}<rect y="398" width="1280" height="4" fill="${SLAB}"/>`,
+  });
+}
 
 /* Ground floor: the tools, hanging on a pegboard */
 const TOOLS = [["TypeScript", "React", "Next.js", "Three.js", "Node.js"], ["React Native", "Java", "MongoDB", "Firebase", "Vercel"]];
@@ -166,7 +189,7 @@ const box = ([, label, f], i) => svg({
 });
 
 mkdirSync(here("assets/"), { recursive: true });
-const out = { "roof-day.svg": await hero(false), "roof-night.svg": await hero(true), "workshop.svg": await workshop() };
+const out = { "roof-day.svg": await hero(false), "roof-night.svg": await hero(true), "trophies.svg": await trophies(), "workshop.svg": await workshop() };
 for (const [i, r] of rooms.entries()) out[`room-${r.id}.svg`] = await room(r, i);
 for (const [i, b] of boxes.entries()) out[`box-${b[0]}.svg`] = await box(b, i);
 for (const old of readdirSync(here("assets/"))) if (old.endsWith(".svg") && !out[old]) rmSync(here(`assets/${old}`));
